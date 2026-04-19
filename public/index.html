@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+  <title>Student Dashboard</title>
+
+  <style>
+    body {
+  font-family: 'Segoe UI', sans-serif;
+  background: #f1f5f9;
+  margin: 0;
+}
+
+header {
+  background: white;
+  padding: 15px 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+
+header h2 {
+  margin: 0;
+  color: #1e293b;
+}
+
+.logout {
+  background: #334155;
+  color: white;
+  border: none;
+  padding: 8px 15px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.logout:hover {
+  background: #1e293b;
+  transform: scale(1.05);
+}
+
+.container {
+  max-width: 800px;
+  margin: 30px auto;
+  padding: 0 20px;
+}
+
+.card {
+  background: white;
+  padding: 20px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+  transition: 0.3s;
+}
+
+.card:hover {
+  transform: translateY(-3px);
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 6px;
+  border: 1px solid #ddd;
+  font-size: 14px;
+  transition: 0.3s;
+}
+
+input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 5px rgba(37, 99, 235, 0.3);
+}
+
+.primary-btn {
+  width: 100%;
+  padding: 12px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-top: 10px;
+  font-size: 15px;
+  transition: 0.3s;
+}
+
+.primary-btn:hover {
+  background: #1e40af;
+  transform: scale(1.02);
+}
+
+.student {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px;
+  border-radius: 8px;
+  background: #f8fafc;
+  margin-bottom: 10px;
+  transition: 0.3s;
+}
+
+.student:hover {
+  background: #e2e8f0;
+  transform: scale(1.01);
+}
+
+.actions button {
+  margin-left: 5px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: 0.3s;
+}
+
+.edit {
+  background: #0ea5e9;
+  color: white;
+}
+
+.edit:hover {
+  background: #0284c7;
+  transform: scale(1.1);
+}
+
+.delete {
+  background: #64748b;
+  color: white;
+}
+
+.delete:hover {
+  background: #475569;
+  transform: scale(1.1);
+}
+
+.search {
+  margin-bottom: 15px;
+}
+
+  </style>
+
+</head>
+
+<body>
+
+<header>
+  <h2>🎓 Student Dashboard</h2>
+  <button class="logout" onclick="logout()">Logout</button>
+</header>
+
+<div class="container">
+
+<div class="card">
+  <input class="search" id="search" placeholder="Search students..." onkeyup="loadStudents()">
+
+  <div id="list"></div>
+</div>
+
+<div class="card">
+  <h3 id="formTitle">Add Student</h3>
+
+  <input id="id" placeholder="Student ID">
+  <input id="fname" placeholder="First Name">
+  <input id="lname" placeholder="Last Name">
+  <input id="email" placeholder="Email">
+
+<button class="primary-btn" onclick="addStudent()">Save Student</button>
+
+</div>
+
+</div>
+
+<script>
+
+// 🔐 auth check
+if (!localStorage.getItem("token")) {
+  window.location.href = "/login.html";
+}
+
+let editId = null;
+
+async function loadStudents() {
+  const res = await fetch("/api/students");
+  const data = await res.json();
+
+  const searchValue = document.getElementById("search").value.toLowerCase();
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+
+  data
+    .filter(s =>
+      s.first_name.toLowerCase().includes(searchValue) ||
+      s.last_name.toLowerCase().includes(searchValue)
+    )
+    .forEach(s => {
+      const div = document.createElement("div");
+      div.className = "student";
+
+      div.innerHTML = `
+        <span>${s.first_name} ${s.last_name}</span>
+        <div class="actions">
+          <button class="edit" onclick="editStudent(${s.id}, '${s.student_id}', '${s.first_name}', '${s.last_name}', '${s.email}')">Edit</button>
+          <button class="delete" onclick="deleteStudent(${s.id})">Delete</button>
+        </div>
+      `;
+
+      list.appendChild(div);
+    });
+}
+
+async function addStudent() {
+
+  if (!id.value || !fname.value || !lname.value || !email.value) {
+    alert("Fill all fields");
+    return;
+  }
+
+  if (editId) {
+    await fetch(`/api/students/${editId}`, {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        student_id: id.value,
+        first_name: fname.value,
+        last_name: lname.value,
+        email: email.value
+      })
+    });
+
+    editId = null;
+    formTitle.innerText = "Add Student";
+
+  } else {
+    await fetch("/api/students", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        student_id: id.value,
+        first_name: fname.value,
+        last_name: lname.value,
+        email: email.value
+      })
+    });
+  }
+
+  clearForm();
+  loadStudents();
+}
+
+function editStudent(idVal, sid, fn, ln, em) {
+  editId = idVal;
+
+  id.value = sid;
+  fname.value = fn;
+  lname.value = ln;
+  email.value = em;
+
+  formTitle.innerText = "Edit Student";
+}
+
+async function deleteStudent(idVal) {
+  if (!confirm("Delete this student?")) return;
+
+  await fetch(`/api/students/${idVal}`, { method: "DELETE" });
+  loadStudents();
+}
+
+function clearForm() {
+  id.value = "";
+  fname.value = "";
+  lname.value = "";
+  email.value = "";
+}
+
+function logout() {
+  localStorage.removeItem("token");
+  window.location.href = "/login.html";
+}
+
+loadStudents();
+
+</script>
+
+</body>
+</html>
